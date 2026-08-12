@@ -1,0 +1,316 @@
+{
+  "name": "Classink AI Money Analyst - Episode Draft Pipeline",
+  "nodes": [
+    {
+      "id": "trigger-research",
+      "name": "1. Start - research this week's tool",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-200, 0],
+      "parameters": {}
+    },
+    {
+      "id": "set-tool-info",
+      "name": "Tool Info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [40, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "a1", "name": "toolName", "type": "string", "value": "Higgsfield" },
+            { "id": "a2", "name": "toolUrl", "type": "string", "value": "https://higgsfield.ai" },
+            { "id": "a3", "name": "category", "type": "string", "value": "AI video generation" },
+            { "id": "a4", "name": "pillar", "type": "string", "value": "Tool Verdict" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "claude-research-brief",
+      "name": "Claude: Research Brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "anthropic-version", "value": "2023-06-01" },
+            { "name": "content-type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"claude-sonnet-5\", max_tokens: 1200, messages: [ { role: \"user\", content: `Research brief only (not a script). Tool: ${$json.toolName} (${$json.toolUrl}), category: ${$json.category}, pillar: ${$json.pillar}. Summarize: what it does, who it's for, pricing tiers if publicly known, 3 standout features, 2-3 realistic limitations. Flag anything that needs the reviewer to verify hands-on since you cannot browse the live site.` } ] }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "PLACEHOLDER", "name": "Anthropic API Key (create in n8n Credentials)" }
+      },
+      "notes": "Header auth credential needs header name 'x-api-key' set to your Anthropic API key."
+    },
+    {
+      "id": "note-pause",
+      "name": "PAUSE HERE",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [280, 220],
+      "parameters": {
+        "content": "## Human step - not automatable\nGo actually use the tool. Screen-record the session. Write down 3-5 real reactions: what surprised you, what's overhyped, who should/shouldn't buy it, how long a usable result actually took.\n\nThen come back and fill in the 'Your Hands-On Reactions' node below before running the rest of the workflow.\n\nSee 01-positioning.md and 05-production-pipeline.md: this step is intentionally NOT automated - it's what keeps the channel out of YouTube's inauthentic-content policy risk.",
+        "height": 260,
+        "width": 380
+      }
+    },
+    {
+      "id": "trigger-resume",
+      "name": "2. Resume - after your hands-on trial",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-200, 460],
+      "parameters": {}
+    },
+    {
+      "id": "set-reactions",
+      "name": "Your Hands-On Reactions (fill in before running)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [40, 460],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "r1", "name": "reaction1", "type": "string", "value": "REPLACE: biggest surprise" },
+            { "id": "r2", "name": "reaction2", "type": "string", "value": "REPLACE: what felt overhyped or clunky" },
+            { "id": "r3", "name": "reaction3", "type": "string", "value": "REPLACE: who should skip this and why" },
+            { "id": "r4", "name": "reaction4", "type": "string", "value": "REPLACE: actual time to get a usable result" },
+            { "id": "r5", "name": "verdictScore", "type": "string", "value": "REPLACE: 1-5, time saved vs money spent" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "claude-script-draft",
+      "name": "Claude: Script Draft (Hook-Setup-Value-Payoff-CTA)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [320, 460],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "anthropic-version", "value": "2023-06-01" },
+            { "name": "content-type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"claude-sonnet-5\", max_tokens: 2000, messages: [ { role: \"user\", content: `Draft a YouTube script for 'The AI Money Analyst' persona (paste persona-bible.md as system context in your real setup) using the fill-in-the-blank template in 03-video-engine.md: Hook (3 options: bold claim, result-first, relatable problem) -> Setup -> Value (pattern-interrupt marker every 60-90s) -> Payoff (Verdict Meter + who should skip this) -> CTA (Classink Consultancy/Vela fit-call PRIMARY, tool affiliate link SECONDARY, spoken disclosure line, consistent sign-off). This is a DRAFT for human editing. Base it on real reactions, not generic praise: ${$json.reaction1} / ${$json.reaction2} / ${$json.reaction3} / ${$json.reaction4}. Verdict score: ${$json.verdictScore}.` } ] }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "PLACEHOLDER", "name": "Anthropic API Key (create in n8n Credentials)" }
+      }
+    },
+    {
+      "id": "claude-thumbnail-title",
+      "name": "Claude: Title + Thumbnail Concepts (3 each)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [320, 640],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "anthropic-version", "value": "2023-06-01" },
+            { "name": "content-type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"claude-sonnet-5\", max_tokens: 800, messages: [ { role: \"user\", content: `Using the 3 title formulas and 3 thumbnail concepts in 03-video-engine.md (verdict-question, who-for framing, money-math framing / Verdict Meter close-up, price-vs-outcome split, bold text on real UI frame), draft 3 title options and 3 thumbnail concept descriptions for tool: ${$json.toolName}, verdict score ${$json.verdictScore}. This is a draft for human selection via YouTube Studio's thumbnail A/B test - not an auto-publish decision.` } ] }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "PLACEHOLDER", "name": "Anthropic API Key (create in n8n Credentials)" }
+      },
+      "notes": "Output feeds your own pick, not an auto-selected thumbnail - see 04-growth-system.md testing method."
+    },
+    {
+      "id": "elevenlabs-tts",
+      "name": "ElevenLabs: Generate Voiceover",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [600, 460],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.elevenlabs.io/v1/text-to-speech/REPLACE_WITH_YOUR_VOICE_ID",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "content-type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.content, model_id: \"eleven_multilingual_v2\" }) }}",
+        "options": { "response": { "response": { "responseFormat": "file" } } }
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "PLACEHOLDER", "name": "ElevenLabs API Key (create in n8n Credentials)" }
+      },
+      "notes": "OPTIONAL NODE while on free tools (see 05-production-pipeline.md 'Running this on free tiers'): ElevenLabs' free plan is 10,000 characters/month (~7-8 min audio, no rollover) - not enough for weekly long-form episodes. Default path is recording your own voice instead and skipping this node; keep it wired in for Shorts-length clips only, where the free character budget fits. Header auth credential needs header name 'xi-api-key' set to your ElevenLabs API key. Replace the voice ID in the URL with your chosen/cloned voice."
+    },
+    {
+      "id": "higgsfield-cutaways",
+      "name": "Higgsfield: Generate Stylized Cutaways",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 460],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.higgsfield.ai/REPLACE_WITH_ACTUAL_ENDPOINT",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: \"REPLACE: stylized, non-photorealistic cutaway matching this episode's topic - e.g. an abstract graphic representation, not a synthetic human\", style: \"stylized\" }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "PLACEHOLDER", "name": "Higgsfield API Key (create in n8n Credentials, endpoint per Higgsfield's current API docs)" }
+      },
+      "notes": "OPTIONAL NODE while on free tools (see 05-production-pipeline.md 'Running this on free tiers'): Higgsfield's free plan is 10 credits/day (~1 clip/day) and watermarks output - not usable for published cutaways as-is. Default path is building the Verdict Meter/price-graphic/intro stinger in Canva's free tier instead and skipping this node. Supplementary B-roll/cutaways ONLY if used - main footage stays real screen-recording. Keep generations stylized, not photorealistic, to stay clear of the altered/synthetic-content disclosure requirement. Any clip you DO generate photorealistically must be disclosure-toggled individually at publish - see QC checklist sticky note below."
+    },
+    {
+      "id": "note-assembly",
+      "name": "ASSEMBLE MANUALLY",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [880, 680],
+      "parameters": {
+        "content": "## Human step - video assembly\nCombine in CapCut or DaVinci Resolve (both free): your screen-recording + this voiceover + Higgsfield cutaways + the Verdict Meter graphic overlay + your chosen title/thumbnail from the node above.\n\nSave a reusable project template after episode 1 so this gets faster - but keep swapping real footage/opinions per episode so it never becomes a rigid copy-paste template.",
+        "height": 200,
+        "width": 340
+      }
+    },
+    {
+      "id": "note-qc-checklist",
+      "name": "QC CHECKLIST - before publish",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1140, 460],
+      "parameters": {
+        "content": "## Human gate - do not skip\n- [ ] Fact-check every pricing/feature claim against the tool's current site (research brief may be stale)\n- [ ] Segment 2 (hands-on reaction) is your real reactions, not left as placeholder text\n- [ ] Affiliate disclosure is in the video description, not just spoken once\n- [ ] Altered-or-synthetic-content box checked on any photorealistic Higgsfield clip\n- [ ] Verdict Meter score + 'who should skip this' both present, not cut in editing\n- [ ] Title/thumbnail match what's actually said in the video (no bait)\n- [ ] Brand voice check: skeptical-but-fair, no 'as an AI', no financial/investment-advice framing (see persona-bible.md)\n\nSee full checklist in 08-analytics-review.md and 06-monetization-stages.md.",
+        "height": 280,
+        "width": 380
+      }
+    },
+    {
+      "id": "notify-ready",
+      "name": "Notify: draft ready for your review",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1140, 680],
+      "parameters": {
+        "fromEmail": "REPLACE_WITH_YOUR_SENDING_EMAIL",
+        "toEmail": "kennzyoguh@gmail.com",
+        "subject": "Classink AI Money Analyst: script + voiceover + cutaways ready for review",
+        "emailType": "text",
+        "message": "Research brief, script draft, title/thumbnail options, voiceover, and Higgsfield cutaways are ready. Assemble the rough cut, then run the QC checklist sticky note before publishing. Remember: altered-or-synthetic-content box on any photorealistic clip, affiliate disclosure in the description, Classink Consultancy/Vela link as the primary CTA."
+      },
+      "credentials": {
+        "smtp": { "id": "PLACEHOLDER", "name": "Your email SMTP credential (create in n8n Credentials)" }
+      },
+      "notes": "Swap for a Slack/Telegram node if you'd rather get pinged there instead of email."
+    },
+    {
+      "id": "trigger-repurpose",
+      "name": "3. Repurpose - after publishing",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-200, 900],
+      "parameters": {}
+    },
+    {
+      "id": "claude-repurpose-captions",
+      "name": "Claude: Shorts/Reels/TikTok Captions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [40, 900],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "anthropic-version", "value": "2023-06-01" },
+            { "name": "content-type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"claude-sonnet-5\", max_tokens: 900, messages: [ { role: \"user\", content: `From this published episode's script, identify 2-3 clip-worthy moments at the pattern-interrupt markers (a striking reaction, a price comparison, the Verdict Meter reveal) and draft a Shorts/Reels/TikTok hook line + caption for each, using the Shorts title formulas in 03-video-engine.md. Script: ${$json.content}` } ] }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "PLACEHOLDER", "name": "Anthropic API Key (create in n8n Credentials)" }
+      }
+    },
+    {
+      "id": "note-repurpose-manual",
+      "name": "CLIP + CROSS-POST MANUALLY",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [320, 900],
+      "parameters": {
+        "content": "## Human step - clipping and native cross-posting\nUse Opus Clip or CapCut's auto-clip feature to cut the 2-3 identified moments using the timestamps from the assembled long-form video.\n\nCross-posting isn't auto-published here on purpose - YouTube Shorts, Instagram Reels, and TikTok each need their own OAuth login, and native uploads (not re-shared links) perform better on each platform's own algorithm. Post natively to each, using the captions from the node above as a starting point, personalized per platform.",
+        "height": 220,
+        "width": 380
+      }
+    }
+  ],
+  "connections": {
+    "1. Start - research this week's tool": {
+      "main": [[{ "node": "Tool Info", "type": "main", "index": 0 }]]
+    },
+    "Tool Info": {
+      "main": [[{ "node": "Claude: Research Brief", "type": "main", "index": 0 }]]
+    },
+    "2. Resume - after your hands-on trial": {
+      "main": [[{ "node": "Your Hands-On Reactions (fill in before running)", "type": "main", "index": 0 }]]
+    },
+    "Your Hands-On Reactions (fill in before running)": {
+      "main": [[
+        { "node": "Claude: Script Draft (Hook-Setup-Value-Payoff-CTA)", "type": "main", "index": 0 },
+        { "node": "Claude: Title + Thumbnail Concepts (3 each)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Claude: Script Draft (Hook-Setup-Value-Payoff-CTA)": {
+      "main": [[{ "node": "ElevenLabs: Generate Voiceover", "type": "main", "index": 0 }]]
+    },
+    "ElevenLabs: Generate Voiceover": {
+      "main": [[{ "node": "Higgsfield: Generate Stylized Cutaways", "type": "main", "index": 0 }]]
+    },
+    "Higgsfield: Generate Stylized Cutaways": {
+      "main": [[{ "node": "Notify: draft ready for your review", "type": "main", "index": 0 }]]
+    },
+    "3. Repurpose - after publishing": {
+      "main": [[{ "node": "Claude: Shorts/Reels/TikTok Captions", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "notes": "This workflow has THREE manual triggers and never auto-publishes to YouTube or any repurposing platform - it always stops at 'notify for review' or a human clipping/posting step. Import into n8n, create the Anthropic/ElevenLabs/Higgsfield/SMTP credentials referenced in each node's 'credentials' placeholder, then: run trigger 1, do the hands-on step by hand, fill in the reactions node, run trigger 2, assemble + run the QC checklist + publish by hand, then run trigger 3 to draft repurposing captions and clip/cross-post by hand. See 05-production-pipeline.md for the full stage-by-stage narrative this file implements."
+}
